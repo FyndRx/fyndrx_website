@@ -477,6 +477,15 @@ const router = createRouter({
       }
     },
     {
+      path: '/download',
+      name: 'download-app',
+      component: () => import('@/views/Support/DownloadAppView.vue'),
+      meta: {
+        title: 'Download the FyndRx App | iOS & Android',
+        description: 'Get the FyndRx app on the App Store or Google Play.'
+      }
+    },
+    {
       path: '/how-to-use',
       name: 'how-to-use',
       component: () => import('@/views/Support/HowToUseView.vue'),

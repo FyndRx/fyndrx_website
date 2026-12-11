@@ -153,6 +153,7 @@ const quickLinks: FooterLink[] = [
 
 const supportLinks: FooterLink[] = [
   { name: 'How to Use FyndRx', path: '/how-to-use' },
+  { name: 'Get the App', path: '/download' },
   { name: 'Help Center', path: '/help' },
   { name: 'FAQs', path: '/faq' },
   { name: 'Report a Problem', path: '/report' },
