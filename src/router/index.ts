@@ -192,6 +192,16 @@ const router = createRouter({
       },
     },
     {
+      path: '/profile/preferences',
+      name: 'preferences',
+      component: () => import('../views/PreferencesView.vue'),
+      meta: {
+        title: 'Preferences | FyndRx',
+        description: 'Language, quiet hours, privacy and shopping preferences.',
+        requiresAuth: true,
+      },
+    },
+    {
       path: '/profile/security',
       name: 'security-settings',
       component: () => import('../views/SecuritySettingsView.vue'),
@@ -464,6 +474,15 @@ const router = createRouter({
       meta: {
         title: 'Help Center | FyndRX',
         description: 'Get help and support for your FyndRX experience. Find answers to frequently asked questions and contact our support team.'
+      }
+    },
+    {
+      path: '/download',
+      name: 'download-app',
+      component: () => import('@/views/Support/DownloadAppView.vue'),
+      meta: {
+        title: 'Download the FyndRx App | iOS & Android',
+        description: 'Get the FyndRx app on the App Store or Google Play.'
       }
     },
     {
