@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import logoIcon from '@/assets/logo/logo_icon_white_plain_bg.png';
 import qrCode from '@/assets/fyndrx-website-qr.svg';
@@ -129,6 +129,25 @@ const features: Feature[] = [
   },
 ];
 
+const screenMeta = [
+  { title: 'Compare prices', sub: '3 pharmacies near you' },
+  { title: 'Prescription', sub: 'Snap it once, get quotes' },
+  { title: 'Consultation', sub: 'Online now' },
+  { title: 'Order #FX-2048', sub: 'Out for delivery' },
+];
+
+// Delivery route in map coordinates (pharmacy bottom-left → home top-right).
+const routePath = 'M24 206 V160 Q24 150 34 150 H74 Q84 150 84 140 V100 Q84 90 94 90 H134 Q144 90 144 80 V40 Q144 30 154 30 H176';
+const routeEl = ref<SVGPathElement | null>(null);
+const riderRest = ref({ x: 84, y: 100 });
+// Reduced motion: park the rider where the animation would have ended (62% of the route).
+watch(routeEl, (el) => {
+  if (!el) return;
+  const pt = el.getPointAtLength(el.getTotalLength() * 0.62);
+  riderRest.value = { x: pt.x, y: pt.y };
+});
+const prefersReduced = ref(false);
+
 const active = ref(0);
 const paused = ref(false);
 let rotator: ReturnType<typeof setInterval> | undefined;
@@ -141,7 +160,8 @@ const select = (i: number) => {
 };
 
 onMounted(() => {
-  if (reducedMotion()) return;
+  prefersReduced.value = reducedMotion();
+  if (prefersReduced.value) return;
   rotator = setInterval(() => {
     if (!paused.value) active.value = (active.value + 1) % features.length;
   }, 3800);
@@ -224,11 +244,16 @@ const steps = [
           </div>
 
           <!-- Desktop only: scan with a phone camera -->
-          <div v-if="platform === 'desktop'" class="inline-flex items-center gap-4 p-4 mt-8 text-left bg-white/70 backdrop-blur-md shadow-card ring-1 ring-white/70 rounded-3xl dark:bg-gray-800/70 dark:ring-gray-700 motion-safe:animate-fade-up" style="animation-delay: 360ms">
-            <img :src="qrCode" alt="QR code that opens the FyndRx download page on your phone" class="w-32 h-auto shrink-0" />
-            <div class="max-w-[12rem]">
-              <p class="font-bold text-gray-900 dark:text-white">Scan with your phone</p>
-              <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">Point your camera here and we’ll take you to the app.</p>
+          <div v-if="platform === 'desktop'" class="relative flex items-center gap-5 p-5 pr-6 mt-10 text-left bg-white/70 backdrop-blur-md shadow-card ring-1 ring-white/70 w-fit rounded-[2rem] mx-auto lg:mx-0 dark:bg-gray-800/70 dark:ring-gray-700 motion-safe:animate-fade-up" style="animation-delay: 360ms">
+            <img :src="qrCode" alt="QR code that opens the FyndRx download page on your phone" class="h-auto w-36 shrink-0 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out-quart hover:scale-105" />
+            <div>
+              <p class="text-lg font-extrabold text-gray-900 dark:text-white">On a computer?</p>
+              <p class="text-sm text-gray-600 dark:text-gray-300">Grab the app in three moves.</p>
+              <ol class="mt-3 space-y-2">
+                <li v-for="(t, i) in ['Open your phone camera', 'Point it at the code', 'Tap the link that pops up']" :key="t" class="flex items-center gap-2.5 text-sm font-medium text-gray-800 dark:text-gray-100">
+                  <span class="flex items-center justify-center w-5 h-5 text-[11px] font-bold text-white rounded-full bg-accent-500 shrink-0">{{ i + 1 }}</span>{{ t }}
+                </li>
+              </ol>
             </div>
           </div>
         </div>
@@ -254,28 +279,52 @@ const steps = [
                 <span class="w-2 h-2 ml-auto rounded-full bg-accent-500"></span>
               </div>
 
+              <!-- screen header: same structure on every scene -->
+              <div class="flex items-end justify-between px-4 pt-3 pb-2">
+                <div>
+                  <p class="text-sm font-extrabold text-slate-900 dark:text-white">{{ screenMeta[active].title }}</p>
+                  <p class="text-[10px] font-medium text-slate-500 dark:text-slate-400">{{ screenMeta[active].sub }}</p>
+                </div>
+                <span class="text-[10px] font-bold text-brand-600 dark:text-brand-300">{{ active + 1 }}/{{ features.length }}</span>
+              </div>
+
               <!-- screens -->
               <div class="relative flex-1">
                 <Transition name="screen" mode="out-in">
-                  <!-- compare -->
-                  <div v-if="active === 0" key="compare" class="absolute inset-0 p-4 space-y-3">
-                    <p class="text-xs font-semibold text-slate-500">Paracetamol 500mg</p>
-                    <div v-for="(row, i) in [{ n: 'Healthline Pharmacy', p: '₵ 12.00', d: '0.8 km', best: true }, { n: 'CityMed', p: '₵ 14.50', d: '1.6 km' }, { n: 'Wellcare', p: '₵ 15.00', d: '2.4 km' }]" :key="i"
-                      class="flex items-center gap-3 p-3 bg-white shadow-sm rounded-2xl dark:bg-slate-800"
-                      :class="row.best ? 'ring-2 ring-brand-500' : ''">
-                      <div class="flex items-center justify-center w-9 h-9 text-xs font-bold rounded-xl bg-brand-50 text-brand-600">Rx</div>
+                  <!-- 1 · compare -->
+                  <div v-if="active === 0" key="compare" class="absolute inset-0 px-4 space-y-3">
+                    <div class="flex items-center gap-2 px-3 py-2 bg-white shadow-sm rounded-xl dark:bg-slate-800">
+                      <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" /></svg>
+                      <span class="text-xs font-semibold text-slate-700 dark:text-slate-100">Paracetamol 500mg</span>
+                    </div>
+                    <div class="flex gap-1.5">
+                      <span v-for="(c, i) in ['Nearest', 'Cheapest', 'Open now']" :key="c" class="px-2.5 py-1 text-[10px] font-bold rounded-full" :class="i === 1 ? 'bg-brand-500 text-white' : 'bg-white text-slate-500 dark:bg-slate-800 dark:text-slate-300'">{{ c }}</span>
+                    </div>
+                    <div v-for="(row, i) in [{ n: 'Healthline Pharmacy', p: '12.00', d: '0.8 km', best: true }, { n: 'CityMed', p: '14.50', d: '1.6 km' }, { n: 'Wellcare', p: '15.00', d: '2.4 km' }]" :key="i"
+                      class="rise flex items-center gap-3 p-3 bg-white shadow-sm rounded-2xl dark:bg-slate-800"
+                      :class="row.best ? 'ring-2 ring-brand-500' : ''" :style="{ '--i': i }">
+                      <div class="flex items-center justify-center text-xs font-bold w-9 h-9 rounded-xl bg-brand-50 text-brand-600">Rx</div>
                       <div class="flex-1 min-w-0">
                         <p class="text-xs font-semibold truncate text-slate-800 dark:text-white">{{ row.n }}</p>
-                        <p class="text-[10px] text-slate-500">{{ row.d }}<span v-if="row.best" class="ml-1 font-semibold text-accent-600">· Best price</span></p>
+                        <p class="text-[10px] text-slate-500">{{ row.d }} · Open<span v-if="row.best" class="ml-1 font-bold text-accent-600">· Best price</span></p>
                       </div>
-                      <p class="text-sm font-bold text-brand-600">{{ row.p }}</p>
+                      <p class="text-sm font-extrabold text-brand-600 dark:text-brand-300">₵{{ row.p }}</p>
                     </div>
+                    <div class="absolute px-4 bottom-3 inset-x-0"><div class="py-2.5 text-xs font-bold text-center text-white rounded-xl bg-accent-500 shadow-glow-accent">Order from Healthline · ₵12.00</div></div>
                   </div>
 
-                  <!-- prescription -->
-                  <div v-else-if="active === 1" key="rx" class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
-                    <div class="relative flex items-center justify-center w-40 h-48 bg-white shadow-card rounded-2xl dark:bg-slate-800">
-                      <div class="absolute inset-3 space-y-2">
+                  <!-- 2 · prescription -->
+                  <div v-else-if="active === 1" key="rx" class="absolute inset-0 px-4">
+                    <div class="flex items-center gap-1.5 mb-3">
+                      <template v-for="(st, i) in ['Snap', 'Quotes', 'Pick']" :key="st">
+                        <span class="flex items-center gap-1 text-[10px] font-bold" :class="i < 2 ? 'text-brand-600 dark:text-brand-300' : 'text-slate-400'">
+                          <span class="flex items-center justify-center w-4 h-4 rounded-full text-[9px]" :class="i < 2 ? 'bg-brand-500 text-white' : 'bg-slate-200 dark:bg-slate-700'">{{ i + 1 }}</span>{{ st }}
+                        </span>
+                        <span v-if="i < 2" class="flex-1 h-px bg-slate-300 dark:bg-slate-600"></span>
+                      </template>
+                    </div>
+                    <div class="relative w-32 mx-auto bg-white shadow-card h-36 rounded-2xl dark:bg-slate-800">
+                      <div class="absolute space-y-2 inset-3">
                         <div class="w-1/2 h-2 rounded bg-slate-200 dark:bg-slate-600"></div>
                         <div class="h-2 rounded bg-slate-200 dark:bg-slate-600"></div>
                         <div class="w-5/6 h-2 rounded bg-slate-200 dark:bg-slate-600"></div>
@@ -283,37 +332,116 @@ const steps = [
                         <div class="w-2/3 h-2 rounded bg-slate-200 dark:bg-slate-600"></div>
                       </div>
                       <span class="scan-line" aria-hidden="true"></span>
-                      <span class="absolute w-5 h-5 border-t-4 border-l-4 rounded-tl-lg top-1 left-1 border-accent-500"></span>
-                      <span class="absolute w-5 h-5 border-t-4 border-r-4 rounded-tr-lg top-1 right-1 border-accent-500"></span>
-                      <span class="absolute w-5 h-5 border-b-4 border-l-4 rounded-bl-lg bottom-1 left-1 border-accent-500"></span>
-                      <span class="absolute w-5 h-5 border-b-4 border-r-4 rounded-br-lg bottom-1 right-1 border-accent-500"></span>
+                      <span class="absolute w-4 h-4 border-t-4 border-l-4 rounded-tl-lg top-1 left-1 border-accent-500"></span>
+                      <span class="absolute w-4 h-4 border-t-4 border-r-4 rounded-tr-lg top-1 right-1 border-accent-500"></span>
+                      <span class="absolute w-4 h-4 border-b-4 border-l-4 rounded-bl-lg bottom-1 left-1 border-accent-500"></span>
+                      <span class="absolute w-4 h-4 border-b-4 border-r-4 rounded-br-lg bottom-1 right-1 border-accent-500"></span>
                     </div>
-                    <p class="mt-5 text-xs font-semibold text-slate-700 dark:text-slate-200">Quotes arriving from 3 pharmacies…</p>
+                    <p class="mt-4 mb-2 text-[10px] font-bold tracking-wide text-slate-500">QUOTES ARRIVING</p>
+                    <div class="space-y-2">
+                      <div v-for="(q, i) in [{ n: 'Healthline Pharmacy', p: '₵ 38.00' }, { n: 'CityMed', p: '₵ 41.50' }, { n: 'Wellcare', p: '₵ 43.00' }]" :key="q.n"
+                        class="rise flex items-center justify-between px-3 py-2 bg-white shadow-sm rounded-xl dark:bg-slate-800" :style="{ '--i': i + 2 }">
+                        <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-100">{{ q.n }}</span>
+                        <span class="text-[11px] font-extrabold text-brand-600 dark:text-brand-300">{{ q.p }}</span>
+                      </div>
+                    </div>
+                    <div class="absolute px-4 bottom-3 inset-x-0"><div class="py-2.5 text-xs font-bold text-center text-white rounded-xl bg-accent-500 shadow-glow-accent">Choose a quote</div></div>
                   </div>
 
-                  <!-- doctor -->
-                  <div v-else-if="active === 2" key="doctor" class="absolute inset-0 flex flex-col justify-end gap-2 p-4">
-                    <div class="max-w-[80%] px-3 py-2 text-xs rounded-2xl rounded-bl-md bg-white shadow-sm text-slate-700 dark:bg-slate-800 dark:text-slate-100">Hello, how can I help today?</div>
-                    <div class="max-w-[80%] px-3 py-2 ml-auto text-xs text-white rounded-2xl rounded-br-md bg-brand-500">I’ve had a headache since morning.</div>
-                    <div class="max-w-[85%] px-3 py-2 text-xs rounded-2xl rounded-bl-md bg-white shadow-sm text-slate-700 dark:bg-slate-800 dark:text-slate-100">I’ll send a prescription to your app in a moment.</div>
+                  <!-- 3 · doctor -->
+                  <div v-else-if="active === 2" key="doctor" class="absolute inset-0 flex flex-col justify-end gap-2 px-4 pb-3">
+                    <div class="flex items-center gap-2 pb-2 mb-auto">
+                      <span class="relative flex items-center justify-center w-9 h-9 text-xs font-bold text-white rounded-full bg-brand-500">AM<span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-slate-50 rounded-full dark:border-slate-900"></span></span>
+                      <div><p class="text-xs font-bold text-slate-800 dark:text-white">Dr. Ama Mensah</p><p class="text-[10px] text-slate-500">General practitioner</p></div>
+                    </div>
+                    <div class="rise max-w-[80%] px-3 py-2 text-xs rounded-2xl rounded-bl-md bg-white shadow-sm text-slate-700 dark:bg-slate-800 dark:text-slate-100" :style="{ '--i': 0 }">Hello, how can I help today?</div>
+                    <div class="rise max-w-[80%] px-3 py-2 ml-auto text-xs text-white rounded-2xl rounded-br-md bg-brand-500" :style="{ '--i': 1 }">I’ve had a headache since morning.</div>
+                    <div class="rise flex items-center gap-2.5 p-2.5 bg-white shadow-sm rounded-2xl ring-1 ring-accent-500/40 dark:bg-slate-800" :style="{ '--i': 2 }">
+                      <span class="flex items-center justify-center text-[11px] font-extrabold text-white w-9 h-9 rounded-xl bg-accent-500">Rx</span>
+                      <div class="flex-1"><p class="text-[11px] font-bold text-slate-800 dark:text-white">Prescription ready</p><p class="text-[10px] text-slate-500">2 items · tap to order</p></div>
+                      <span class="px-2 py-1 text-[10px] font-bold text-white rounded-full bg-brand-500">Order</span>
+                    </div>
                     <div class="flex items-center gap-1 px-3 py-2 bg-white shadow-sm w-fit rounded-2xl dark:bg-slate-800" aria-hidden="true">
                       <span class="dot"></span><span class="dot" style="animation-delay: 150ms"></span><span class="dot" style="animation-delay: 300ms"></span>
                     </div>
                   </div>
 
-                  <!-- tracking -->
-                  <div v-else key="track" class="absolute inset-0 flex flex-col p-4">
-                    <div class="relative flex-1 overflow-hidden rounded-2xl bg-brand-50 dark:bg-slate-800">
-                      <svg class="absolute inset-0 w-full h-full" viewBox="0 0 200 160" preserveAspectRatio="none" aria-hidden="true">
-                        <path d="M20 130 C 60 130, 60 60, 100 70 S 150 30, 180 30" fill="none" stroke="#246BFD" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round" class="route" />
-                        <circle cx="20" cy="130" r="6" fill="#246BFD" />
-                        <circle cx="180" cy="30" r="7" fill="#FE9615" />
+                  <!-- 4 · live delivery tracking -->
+                  <div v-else key="track" class="absolute inset-0 flex flex-col">
+                    <!-- map -->
+                    <div class="relative flex-1 mx-3 overflow-hidden rounded-2xl bg-slate-200 dark:bg-slate-700">
+<svg class="absolute inset-0 w-full h-full" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <defs>
+                          <!-- delivery rider: badge + scooter with a rear box -->
+                          <g id="fx-rider">
+                            <circle r="14" fill="#fff" opacity="0.95" />
+                            <circle r="11" fill="#0f172a" />
+                            <g transform="translate(0.4 0.8)" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                              <circle cx="-5" cy="4" r="2.1" /><circle cx="5" cy="4" r="2.1" />
+                              <path d="M-5 4 H-0.8 L0.8 0.8 H3.6" />
+                              <path d="M5 4 L3.6 -3.4 M2.4 -3.6 H5.2" />
+                              <path d="M-3.6 0.6 H0" stroke-width="1.9" />
+                              <rect x="-8" y="-5" width="6" height="4.6" rx="1" fill="#FE9615" stroke="none" />
+                              <path d="M-8 -3.2 H-2" stroke="#fff" stroke-width="0.8" opacity="0.75" />
+                            </g>
+                          </g>
+                        </defs>
+                        <!-- city blocks (the gaps are the streets) -->
+                        <g class="fill-white dark:fill-slate-600"><rect x="-10" y="-10" width="28" height="34" rx="5" /><rect x="30" y="-10" width="48" height="34" rx="5" /><rect x="90" y="-10" width="48" height="34" rx="5" /><rect x="150" y="-10" width="60" height="34" rx="5" /><rect x="-10" y="36" width="28" height="48" rx="5" /><rect x="30" y="36" width="48" height="48" rx="5" /><rect x="90" y="36" width="48" height="48" rx="5" /><rect x="150" y="36" width="60" height="48" rx="5" /><rect x="-10" y="96" width="28" height="48" rx="5" /><rect x="30" y="96" width="48" height="48" rx="5" /><rect x="150" y="96" width="60" height="48" rx="5" /><rect x="-10" y="156" width="28" height="48" rx="5" /><rect x="30" y="156" width="48" height="48" rx="5" /><rect x="90" y="156" width="48" height="48" rx="5" /><rect x="150" y="156" width="60" height="48" rx="5" /><rect x="-10" y="216" width="28" height="34" rx="5" /><rect x="30" y="216" width="48" height="34" rx="5" /><rect x="90" y="216" width="48" height="34" rx="5" /><rect x="150" y="216" width="60" height="34" rx="5" /></g>
+                        <rect x="90" y="96" width="48" height="48" rx="5" class="fill-emerald-200 dark:fill-emerald-900/60" />
+                        <circle cx="106" cy="112" r="4" class="fill-emerald-400/60 dark:fill-emerald-700/70" /><circle cx="124" cy="126" r="5" class="fill-emerald-400/60 dark:fill-emerald-700/70" />
+                        <!-- route follows the streets: faint full path, solid travelled part -->
+                        <path :d="routePath" fill="none" class="stroke-brand-500/35" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 9" />
+                        <path ref="routeEl" :d="routePath" pathLength="1" fill="none" class="route-done stroke-brand-500" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+                        <!-- pharmacy -->
+                        <g transform="translate(24 206)">
+                          <circle r="15" class="fill-brand-500/20" /><circle r="10" class="fill-brand-500" stroke="#fff" stroke-width="2.4" />
+                          <path d="M-1.4 -5 h2.8 v3.6 h3.6 v2.8 h-3.6 v3.6 h-2.8 v-3.6 h-3.6 v-2.8 h3.6 z" fill="#fff" />
+                        </g>
+                        <!-- home -->
+                        <g transform="translate(176 30)">
+                          <circle r="15" class="fill-accent-500/25" /><circle r="10" class="fill-accent-500" stroke="#fff" stroke-width="2.4" />
+                          <path d="M-5 0 L0 -4.8 L5 0 V4.6 H1.6 V1.4 H-1.6 V4.6 H-5 Z" fill="#fff" stroke="#fff" stroke-width="0.8" stroke-linejoin="round" />
+                        </g>
+                        <!-- rider -->
+                        <g v-if="!prefersReduced">
+                          <g>
+                            <use href="#fx-rider" />
+                            <animateMotion dur="5.5s" fill="freeze" calcMode="spline" keyTimes="0;1" keyPoints="0;0.62" keySplines="0.45 0 0.2 1" :path="routePath" />
+                          </g>
+                        </g>
+                        <use v-else href="#fx-rider" :x="riderRest.x" :y="riderRest.y" />
                       </svg>
+                      <!-- ETA chip -->
+                      <div class="absolute flex items-center gap-2 px-2.5 py-1.5 bg-white rounded-full shadow-card top-2 left-2 dark:bg-slate-800">
+                        <span class="relative flex w-2 h-2"><span class="absolute inline-flex w-full h-full rounded-full motion-safe:animate-pulse-ring bg-accent-500"></span><span class="relative inline-flex w-2 h-2 rounded-full bg-accent-500"></span></span>
+                        <span class="text-[10px] font-extrabold text-slate-800 dark:text-white">12 min away</span>
+                      </div>
                     </div>
-                    <div class="p-3 mt-3 bg-white shadow-sm rounded-2xl dark:bg-slate-800">
-                      <p class="text-xs font-semibold text-slate-800 dark:text-white">Your order is on the way</p>
-                      <div class="h-1.5 mt-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><div class="w-2/3 h-full rounded-full bg-accent-500"></div></div>
-                      <p class="mt-1.5 text-[10px] text-slate-500">Arriving in about 12 min</p>
+
+                    <!-- bottom sheet -->
+                    <div class="p-3 mx-3 mt-2 mb-2 bg-white shadow-card rounded-2xl dark:bg-slate-800">
+                      <div class="flex items-center gap-2.5">
+                        <span class="flex items-center justify-center text-[11px] font-bold text-white rounded-full w-8 h-8 bg-slate-800 dark:bg-slate-600">KA</span>
+                        <div class="flex-1 min-w-0">
+                          <p class="text-[11px] font-bold truncate text-slate-800 dark:text-white">Kwame is on his way</p>
+                          <p class="text-[10px] text-slate-500">Motorbike · GR 2481-24</p>
+                        </div>
+                        <span class="flex items-center justify-center w-8 h-8 text-white rounded-full bg-brand-500" aria-hidden="true">
+                          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11.4 11.4 0 003.6.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1z" /></svg>
+                        </span>
+                      </div>
+                      <!-- stepper -->
+                      <ol class="relative flex justify-between mt-3.5">
+                        <span class="absolute h-0.5 left-3 right-3 top-[7px] bg-slate-200 dark:bg-slate-600" aria-hidden="true"></span>
+                        <span class="absolute h-0.5 left-3 top-[7px] bg-brand-500" style="width: 50%" aria-hidden="true"></span>
+                        <li v-for="(st, i) in ['Confirmed', 'Packed', 'On the way', 'Delivered']" :key="st" class="relative flex flex-col items-center w-14">
+                          <span class="flex items-center justify-center w-4 h-4 rounded-full" :class="i < 2 ? 'bg-brand-500' : i === 2 ? 'bg-accent-500 ring-4 ring-accent-500/25' : 'bg-slate-200 dark:bg-slate-600'">
+                            <svg v-if="i < 2" class="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M5 13l4 4L19 7" /></svg>
+                          </span>
+                          <span class="mt-1 text-[8.5px] font-bold leading-tight text-center" :class="i === 2 ? 'text-accent-600' : i < 2 ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400'">{{ st }}</span>
+                        </li>
+                      </ol>
                     </div>
                   </div>
                 </Transition>
@@ -418,6 +546,25 @@ const steps = [
   50% { top: 88%; }
 }
 
+/* items settle into place when a scene appears */
+.rise {
+  animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 110ms + 120ms);
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+/* travelled part of the route fills in as the rider moves (62% of the way) */
+.route-done {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0.38;
+  animation: travelled 5.5s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+@keyframes travelled {
+  from { stroke-dashoffset: 1; }
+}
+
 /* typing dots */
 .dot {
   width: 6px;
@@ -429,14 +576,6 @@ const steps = [
 @keyframes blink {
   0%, 100% { opacity: 0.3; }
   50% { opacity: 1; }
-}
-
-/* delivery route draws itself */
-.route {
-  animation: dash 1.4s linear infinite;
-}
-@keyframes dash {
-  to { stroke-dashoffset: -24; }
 }
 
 /* steps rise in once */
@@ -451,7 +590,7 @@ const steps = [
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scan-line, .dot, .route { animation: none; }
+  .scan-line, .dot, .rise, .route-done { animation: none; }
   .scan-line { top: 50%; }
   .step { opacity: 1; transform: none; }
   .screen-enter-active, .screen-leave-active { transition: none; }
