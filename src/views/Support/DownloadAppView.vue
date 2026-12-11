@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import QRCode from 'qrcode';
 import logoIcon from '@/assets/logo/logo_icon_white_plain_bg.png';
+import qrCode from '@/assets/fyndrx-website-qr.svg';
 import appStoreBanner from '@/assets/appstore_banner.svg';
 import playStoreBanner from '@/assets/playstore_banner.svg';
 import { informationService, type AppSettings } from '@/services/informationService';
@@ -70,23 +70,6 @@ const greeting = computed(() => {
   if (platform.value === 'ios') return 'Looks like you’re on an iPhone — the App Store is one tap away.';
   if (platform.value === 'android') return 'Looks like you’re on Android — Google Play is one tap away.';
   return 'Open this page on your phone, or send yourself the link below.';
-});
-
-/* ---------- QR for desktop visitors ---------- */
-// Scanning on a phone lands on this page, which then shows that phone's own store.
-const qrSvg = ref('');
-
-onMounted(async () => {
-  try {
-    qrSvg.value = await QRCode.toString(window.location.origin + '/download', {
-      type: 'svg',
-      margin: 0,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#0f2250', light: '#0000' },
-    });
-  } catch (error) {
-    console.error('Failed to build QR code:', error);
-  }
 });
 
 /* ---------- send the link to my phone ---------- */
@@ -241,11 +224,11 @@ const steps = [
           </div>
 
           <!-- Desktop only: scan with a phone camera -->
-          <div v-if="platform === 'desktop' && qrSvg" class="inline-flex items-center gap-5 p-4 mt-8 text-left bg-white/70 backdrop-blur-md shadow-card ring-1 ring-white/70 rounded-3xl dark:bg-gray-800/70 dark:ring-gray-700 motion-safe:animate-fade-up" style="animation-delay: 360ms">
-            <div class="qr w-28 h-28 p-2 bg-white rounded-2xl ring-1 ring-brand-500/15" role="img" aria-label="QR code that opens this page on your phone" v-html="qrSvg"></div>
+          <div v-if="platform === 'desktop'" class="inline-flex items-center gap-4 p-4 mt-8 text-left bg-white/70 backdrop-blur-md shadow-card ring-1 ring-white/70 rounded-3xl dark:bg-gray-800/70 dark:ring-gray-700 motion-safe:animate-fade-up" style="animation-delay: 360ms">
+            <img :src="qrCode" alt="QR code that opens the FyndRx download page on your phone" class="w-32 h-auto shrink-0" />
             <div class="max-w-[12rem]">
               <p class="font-bold text-gray-900 dark:text-white">Scan with your phone</p>
-              <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">Point your camera here and we’ll open the right store for you.</p>
+              <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">Point your camera here and we’ll take you to the app.</p>
             </div>
           </div>
         </div>
@@ -405,13 +388,6 @@ const steps = [
 </template>
 
 <style scoped>
-/* QR svg ships with a viewBox only, so let it fill its tile */
-.qr :deep(svg) {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
 /* screen swap inside the phone */
 .screen-enter-active,
 .screen-leave-active {
